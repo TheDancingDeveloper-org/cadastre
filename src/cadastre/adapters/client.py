@@ -152,9 +152,9 @@ class StreamableClient:
             except (UnicodeDecodeError, json.JSONDecodeError, AttributeError):
                 detail = ""
             suffix = f": {detail}" if detail else ""
-            raise RemoteClientError(
-                f"MCP endpoint returned HTTP {exc.code}{suffix}"
-            ) from exc
+            error = RemoteClientError(f"MCP endpoint returned HTTP {exc.code}{suffix}")
+            error.session_expired = exc.code == 404 and bool(self.session_id)  # type: ignore[attr-defined]
+            raise error from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise RemoteClientError(
                 f"could not reach Cadastre MCP endpoint: {exc}"
@@ -207,9 +207,16 @@ class StreamableClient:
     def tool(self, name: str, arguments: Mapping[str, Any] | None = None) -> str:
         if self.session_id is None:
             self.initialize()
-        result = self.call(
-            "tools/call", {"name": name, "arguments": dict(arguments or {})}
-        )
+        params = {"name": name, "arguments": dict(arguments or {})}
+        try:
+            result = self.call("tools/call", params)
+        except RemoteClientError as exc:
+            if not getattr(exc, "session_expired", False):
+                raise
+            # Server restarted or expired the session (HTTP 404): re-initialize.
+            self.session_id = None
+            self.initialize()
+            result = self.call("tools/call", params)
         value = result.get("result", {})
         if not isinstance(value, dict):
             raise RemoteClientError("MCP tools/call returned an invalid result")
