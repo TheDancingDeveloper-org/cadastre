@@ -126,6 +126,14 @@ def _tool_error(exc: Exception) -> dict[str, Any]:
     return {"error": {"kind": kind, "message": str(exc)}}
 
 
+class _SessionNotFound(Exception):
+    """Unknown, expired or terminated `Mcp-Session-Id`.
+
+    The MCP Streamable HTTP spec requires HTTP 404 here so that the client
+    discards the session and re-initializes, instead of failing every call.
+    """
+
+
 class _Handler(BaseHTTPRequestHandler):
     server: MCPHTTPServer
 
@@ -198,8 +206,10 @@ class _Handler(BaseHTTPRequestHandler):
                 raise UsageError("MCP endpoint is /mcp")
             self._security()
             session = self.headers.get("Mcp-Session-Id")
-            if not session or session not in self.server.sessions:
+            if not session:
                 raise UsageError("DELETE needs a valid Mcp-Session-Id")
+            if session not in self.server.sessions:
+                raise _SessionNotFound("MCP session not found; re-initialize")
             self.server.sessions.discard(session)
             self.server.session_seen.pop(session, None)
             self.send_response(HTTPStatus.NO_CONTENT)
@@ -207,6 +217,10 @@ class _Handler(BaseHTTPRequestHandler):
         except PermissionError as exc:
             self._send_json(
                 HTTPStatus.FORBIDDEN, _jsonrpc_error(None, -32001, str(exc))
+            )
+        except _SessionNotFound as exc:
+            self._send_json(
+                HTTPStatus.NOT_FOUND, _jsonrpc_error(None, -32001, str(exc))
             )
         except (CadastreError, ValueError, TypeError) as exc:
             self._send_json(
@@ -259,16 +273,17 @@ class _Handler(BaseHTTPRequestHandler):
                 )
                 return
             requested_session = self.headers.get("Mcp-Session-Id")
-            if requested_session not in self.server.sessions:
+            if not requested_session:
                 raise UsageError("MCP request needs a valid Mcp-Session-Id")
-            assert requested_session is not None
+            if requested_session not in self.server.sessions:
+                raise _SessionNotFound("MCP session not found; re-initialize")
             seen = self.server.session_seen.setdefault(
                 requested_session, time.monotonic()
             )
             if time.monotonic() - seen > self.server.session_ttl_seconds:
                 self.server.sessions.discard(requested_session)
                 self.server.session_seen.pop(requested_session, None)
-                raise UsageError("MCP session has expired")
+                raise _SessionNotFound("MCP session has expired; re-initialize")
             self.server.session_seen[requested_session] = time.monotonic()
             session = requested_session
             if method == "notifications/initialized":
@@ -294,6 +309,11 @@ class _Handler(BaseHTTPRequestHandler):
         except PermissionError as exc:
             self._send_json(
                 HTTPStatus.FORBIDDEN,
+                _jsonrpc_error(request_id, -32001, str(exc)),
+            )
+        except _SessionNotFound as exc:
+            self._send_json(
+                HTTPStatus.NOT_FOUND,
                 _jsonrpc_error(request_id, -32001, str(exc)),
             )
         except (CadastreError, ValueError, TypeError, json.JSONDecodeError) as exc:

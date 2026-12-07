@@ -13,6 +13,10 @@ image as the schema-compatibility predicate.
 
 ### Changed
 
+- MCP Streamable HTTP: an unknown, expired or terminated `Mcp-Session-Id` now
+  returns HTTP 404 (per the MCP spec) instead of 400, so clients re-initialize
+  rather than failing every call after a server restart. A missing header stays
+  400. The bundled client re-initializes once on a 404.
 - Komodo was retired 2026-11-27. Cadastre has no Komodo collector; docs and examples
   that mention it are labelled historical, and the usage examples no longer use
   Komodo credential names. `collect --exit-code` is tested to exit 0 without one.

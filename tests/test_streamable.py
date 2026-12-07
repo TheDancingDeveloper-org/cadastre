@@ -231,9 +231,27 @@ def test_streamable_expires_idle_sessions(catalog_copy: Path) -> None:
         server.shutdown()
         thread.join(timeout=3)
         server.server_close()
-    assert status == 400
-    assert payload["error"]["code"] == -32602
+    assert status == 404
+    assert payload["error"]["code"] == -32001
     assert session not in server.sessions
+
+
+def test_streamable_unknown_session_is_404_and_missing_is_400(
+    catalog_copy: Path,
+) -> None:
+    def make() -> MCPHTTPServer:
+        return MCPHTTPServer(
+            ("127.0.0.1", 0),
+            catalog_copy,
+            tokens={"mcp": credential("agent", scopes={MCP_SCOPE})},
+        )
+
+    request = {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
+    status, payload, _ = _post(make(), request, session="stale-after-restart")
+    assert status == 404
+    assert payload["error"]["code"] == -32001
+    status, _, _ = _post(make(), request)
+    assert status == 400
 
 
 def test_streamable_check_preserves_requested_display_path(catalog_copy: Path) -> None:
