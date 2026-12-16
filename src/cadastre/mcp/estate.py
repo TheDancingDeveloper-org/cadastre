@@ -14,6 +14,7 @@ from cadastre.mcp.sdk import (
     FromContext,
     Hostname,
     HostRef,
+    ProductName,
     Query,
     SecretRef,
     ServiceName,
@@ -85,6 +86,23 @@ def access(host: HostRef) -> str:
     )
 
 
+def product(product: ProductName = None) -> str:
+    """The generated product/system catalog: product -> repos -> k8s app ->
+    domains -> Vogt project -> docs -> upstreams, derived from the declared
+    and collected catalog (ops topologies, services, forge repos). Give a
+    `product` name for one product, or omit it to list every product and
+    system. Links the catalog does not declare are named under Missing.
+    Example: product(product="vogt")."""
+    from cadastre.mcp import server
+
+    return server._answer(
+        lambda endpoint, token: server.client.request(
+            endpoint, "/product", query={"product": product}, token=token
+        ),
+        lambda: server._queries().product(product),
+    )
+
+
 def dns_chain(hostname: Hostname) -> str:
     """Check a hostname's chain: DNS record -> ingress edge -> node -> service,
     from collected evidence (no live probing). Flags e.g. a proxied hostname
@@ -134,4 +152,4 @@ def reachable(from_context: FromContext, to: Target) -> str:
     )
 
 
-ESTATE_TOOLS = (access, credential_for, dns_chain, secret_describe, reachable)
+ESTATE_TOOLS = (access, product, credential_for, dns_chain, secret_describe, reachable)

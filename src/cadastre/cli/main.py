@@ -125,6 +125,11 @@ def build_parser(*, include_manifest: bool = False) -> argparse.ArgumentParser:
     )
     access.add_argument("host", help='A host id or alias, e.g. "app-01"')
 
+    product = sub_parser(
+        "product", "The generated product/system index: repos, k8s app, domains."
+    )
+    product.add_argument("product", nargs="?", default=None, help="Product name.")
+
     chain = sub_parser(
         "dns-chain", "Check record -> ingress edge -> node -> service for a name."
     )
@@ -691,6 +696,10 @@ def dispatch(args: argparse.Namespace) -> Document:
         from cadastre.cli import access as access_cmd
 
         return access_cmd.access(session, args.host)
+    if args.command == "product":
+        from cadastre.cli import product as product_cmd
+
+        return product_cmd.product(session, args.product)
     if args.command == "dns-chain":
         from cadastre.cli import dns_chain as dns_chain_cmd
 

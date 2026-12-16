@@ -46,6 +46,8 @@ ARGUMENT_DESCRIPTIONS: dict[str, str] = {
     "action": "What you want to do with the service, e.g. 'deploy', 'read', "
     "'ssh', 'push'. Optional; ranks candidates.",
     "hostname": "A fully qualified hostname, e.g. 'app.example.com'.",
+    "product": "A product name from the generated catalog, e.g. 'vogt'. "
+    "Omit to list every product and system.",
     "host": "A host id or alias (hostname, tailnet name, IP), e.g. 'app-01'.",
     "ref": "A secret reference (scheme://project/env/KEY), a catalog id, or "
     "a bare key name.",
@@ -62,6 +64,7 @@ OPERATION_EXAMPLES: dict[str, str] = {
     "lookup": '{"query": "infisical api key"} or {"entity_id": "node-b"}',
     "credential_for": '{"service": "forgejo", "action": "deploy"}',
     "access": '{"host": "app-01"}',
+    "product": '{"product": "vogt"}',
     "dns_chain": '{"hostname": "app.example.com"}',
     "secret_describe": '{"ref": "infisical://apps/prod/API_KEY"}',
     "reachable": '{"from_context": "k8s:vogt-sessions", "to": "100.92.54.45:22"}',
@@ -196,6 +199,7 @@ MCP_OPERATIONS: tuple[Operation, ...] = (
         arguments=("host",),
         required_arguments=("host",),
     ),
+    Operation("product", "catalog.read", arguments=("product",)),
     Operation(
         "dns_chain",
         "catalog.read",
@@ -380,6 +384,12 @@ HTTP_ROUTES: tuple[Operation, ...] = (
         route="/access",
         request_fields=("host",),
         required_request_fields=("host",),
+    ),
+    Operation(
+        "product",
+        "catalog.read",
+        route="/product",
+        request_fields=("product",),
     ),
     Operation(
         "dns_chain",

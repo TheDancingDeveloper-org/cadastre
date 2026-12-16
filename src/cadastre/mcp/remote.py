@@ -19,6 +19,7 @@ from cadastre.mcp.sdk import (
     Hostname,
     HostRef,
     Intent,
+    ProductName,
     Query,
     SecretRef,
     ServiceName,
@@ -150,6 +151,9 @@ def build_server() -> Any:
 
     def access(host: HostRef) -> str:
         return _remote_tool("access", {"host": host})
+
+    def product(product: ProductName = None) -> str:
+        return _remote_tool("product", {"product": product})
 
     def dns_chain(hostname: Hostname) -> str:
         return _remote_tool("dns_chain", {"hostname": hostname})
@@ -288,6 +292,7 @@ def build_server() -> Any:
         check,
         lookup,
         access,
+        product,
         credential_for,
         dns_chain,
         secret_describe,
