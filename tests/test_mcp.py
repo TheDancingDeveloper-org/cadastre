@@ -27,6 +27,7 @@ def test_it_exposes_exactly_the_documented_tools() -> None:
         "check",
         "lookup",
         "access",
+        "product",
         "credential_for",
         "dns_chain",
         "secret_describe",

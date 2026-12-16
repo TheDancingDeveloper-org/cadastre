@@ -67,6 +67,7 @@ runtime stores.
 | `search <words>` | Rank declared and observed entities and secrets by words (MCP: `lookup(query=...)`). |
 | `credential-for <service> [action]` | Rank the secret(s) needed to act on a service, with project id and a manifest line. |
 | `access <host>` | How to connect to a host (id or alias): login user, credential reference and manifest line, path (network, address, tailnet/LAN), Tailscale SSH, skill. Facts the catalog does not declare are listed under Missing, never guessed. The user, Tailscale SSH and skill come from host tags `ssh-user:NAME`, `tailscale-ssh` and `skill:NAME`; the credential is a secret whose id or reference carries the host id. |
+| `product [name]` | The generated product/system index: product -> repos -> k8s app -> domains -> Vogt project -> docs -> upstreams, derived on each call (nothing stored). Membership comes from tags `product:NAME`, `system:NAME`, `vogt-project:NAME`, `doc:URL`, `upstream:URL`, `k8s-app:NS/NAME`, widened along repo -> service -> endpoint -> domain and repo -> pipeline/topology; mirror remotes are upstreams. Undeclared links are listed under Missing. Link stack-docs to this. |
 | `dns-chain <hostname>` | Check record -> ingress edge -> node -> service from collected evidence. |
 | `secret-describe <ref>` | A secret's location, value shape, version, and consumers — never its value. |
 | `question <id>` | Answer one explicit operational migration question. |

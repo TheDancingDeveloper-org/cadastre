@@ -318,6 +318,7 @@ def test_openapi_declares_every_http_route() -> None:
         "/question",
         "/search",
         "/access",
+        "/product",
         "/credential-for",
         "/dns-chain",
         "/secret-describe",

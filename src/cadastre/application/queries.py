@@ -82,6 +82,11 @@ class QueryService:
 
         return access.access(self._session(), host)
 
+    def product(self, name: str | None = None) -> Document:
+        from cadastre.cli import product
+
+        return product.product(self._session(), name or None)
+
     def dns_chain(self, hostname: str) -> Document:
         from cadastre.cli import dns_chain
 
@@ -201,6 +206,7 @@ class QueryService:
                 str(values.get("service") or ""), values.get("action")
             ),
             "access": lambda: self.access(str(values.get("host") or "")),
+            "product": lambda: self.product(values.get("product")),
             "dns_chain": lambda: self.dns_chain(str(values.get("hostname") or "")),
             "secret_describe": lambda: self.secret_describe(
                 str(values.get("ref") or "")
