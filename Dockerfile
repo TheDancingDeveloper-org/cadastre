@@ -1,5 +1,5 @@
 # Production runtime: no VCS, shell tooling, credentials, or host sockets.
-FROM python:3.14-slim-bookworm@sha256:9ab8d9c8514b44f90cf0029dd42fdd7e9e211e639c8b995304cc04568dee900f AS runtime
+FROM python:3.15-slim-bookworm@sha256:498829c717b1e59fc42f0e7865eafe4e04ca0f70a3769d4ae70ba218df54507c AS runtime
 ARG CADASTRE_SOURCE_REVISION=unknown
 ARG CADASTRE_SCHEMA_VERSION=1
 ARG CADASTRE_VERSION=unknown
