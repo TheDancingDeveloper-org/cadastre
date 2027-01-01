@@ -132,6 +132,10 @@ def test_kubeconfig_reads_projected_token_at_collection_time(tmp_path: Path) -> 
     assert infra_k3s.load_connection(path)["token"] == "first-token"
     token.write_text("rotated-token", encoding="utf-8")
     assert infra_k3s.load_connection(path)["token"] == "rotated-token"
+    token.write_text("invalid\nsecret-marker", encoding="utf-8")
+    with pytest.raises(HttpError, match="invalid bearer token") as err:
+        infra_k3s.load_connection(path)
+    assert "secret-marker" not in str(err.value)
     token.unlink()
     with pytest.raises(HttpError, match="unreadable tokenFile"):
         infra_k3s.load_connection(path)

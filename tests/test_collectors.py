@@ -1525,6 +1525,39 @@ def test_tailscale_preserves_dns_ip_and_ssh_evidence() -> None:
     assert host["x-tailscale"]["ssh"] is False
 
 
+def test_tailscale_oauth_exchanges_credentials_for_a_short_lived_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import urllib.parse
+    import urllib.request
+
+    monkeypatch.setenv("TS_TEST_CLIENT_ID", "fixture-client")
+    monkeypatch.setenv("TS_TEST_CLIENT_SECRET", "fixture-secret")
+
+    def open_token(request: urllib.request.Request, *, timeout: int) -> io.BytesIO:
+        assert request.full_url == "https://api.tailscale.com/api/v2/oauth/token"
+        assert request.get_method() == "POST"
+        assert isinstance(request.data, bytes)
+        assert urllib.parse.parse_qs(request.data.decode()) == {
+            "grant_type": ["client_credentials"],
+            "client_id": ["fixture-client"],
+            "client_secret": ["fixture-secret"],
+        }
+        return io.BytesIO(b'{"access_token":"issued-token"}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", open_token)
+    endpoint = vpn_tailscale._oauth_endpoint(
+        Endpoint(vpn_tailscale.DEFAULT_ENDPOINT),
+        {
+            "oauth_client_id_env": "TS_TEST_CLIENT_ID",
+            "oauth_client_secret_env": "TS_TEST_CLIENT_SECRET",
+        },
+    )
+    assert endpoint.token == "issued-token"
+    assert endpoint.verify_tls
+
+
 def test_proxmox_reports_guests_and_their_hypervisor() -> None:
     result = hypervisor_proxmox.transform(PROXMOX, {"hypervisor": "hv-01"})
     hosts = {h["id"]: h for h in result["entities"]["host"]}

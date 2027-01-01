@@ -478,7 +478,11 @@ read), `tailnet` (default `-`), `network`, `role`, and `id_map` (MagicDNS short
 name to declared host ID). Host aliases include the device hostname, MagicDNS
 name and tailnet addresses. The evidence block carries control-plane
 connectivity, last seen, OS and Tailscale SSH when returned. The plugin excludes
-device keys, ACLs, and route state.
+device keys, ACLs, and route state. Set `oauth_client_id_env` and
+`oauth_client_secret_env` instead of `token_env` to exchange a read-only OAuth
+client for a short-lived access token. Include both variables in the source's
+`env` list. The OAuth exchange and device reads use the official Tailscale API
+with TLS verification.
 
 ```yaml
 - id: vpn

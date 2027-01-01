@@ -292,6 +292,10 @@ def load_connection(path: Path) -> dict[str, Any]:
             ) from exc
     elif user.get("token"):
         conn["token"] = str(user["token"])
+    if conn["token"] is not None and not re.fullmatch(
+        r"[A-Za-z0-9._~+/\-]+=*", conn["token"]
+    ):
+        raise HttpError("invalid_config", f"kubeconfig {path}: invalid bearer token")
     if user.get("client-certificate-data") and user.get("client-key-data"):
         conn["cert"] = _b64(str(user["client-certificate-data"]), "cert")
         conn["key"] = _b64(str(user["client-key-data"]), "key")
