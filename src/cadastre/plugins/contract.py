@@ -251,6 +251,7 @@ ATTRIBUTE_SCHEMAS: dict[tuple[str, str], dict[str, Any]] = {
                 "type": "object",
                 "properties": {
                     "online": {"type": "boolean"},
+                    "ssh": {"type": "boolean"},
                     "last_seen": {"type": "string"},
                     "addresses": {"type": "array", "items": {"type": "string"}},
                     "os": {"type": "string"},

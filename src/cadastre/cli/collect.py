@@ -91,14 +91,15 @@ def _parse_reported_coverage(
 
 def collect_source(
     session: Session, config: SourceConfig
-) -> tuple[ObservedSource, list[str]]:
-    """Collect one source. Returns the new evidence and any warnings."""
+) -> tuple[ObservedSource, list[str], bool]:
+    """Return the evidence, warnings, and whether upstream throttled the source."""
     previous = session.observed_source(config.id)
     methods = config.methods or DEFAULT_METHODS
     entities: dict[str, list[model.Entity]] = {}
     extra: dict[str, Any] = {}
     warnings: list[str] = []
     failures: list[str] = []
+    rate_limits = 0
     as_of: str | None = None
     capabilities: list[str] = []
     extensions: dict[str, set[str]] = {}
@@ -140,6 +141,8 @@ def collect_source(
         outcome = runner.call(config, method)
         if not outcome.ok or outcome.reply is None:
             failures.append(f"{method}: {outcome.message}")
+            if outcome.error is not None and outcome.error.kind == "rate_limited":
+                rate_limits += 1
             continue
         reply = outcome.reply
         capabilities.append(method)
@@ -168,8 +171,9 @@ def collect_source(
         if reply.as_of and (as_of is None or reply.as_of > as_of):
             as_of = reply.as_of
 
-    if failures and not capabilities:
-        # Nothing came back at all. Keep what we had, marked stale.
+    throttled = bool(failures) and rate_limits == len(failures)
+    if failures and (not capabilities or (throttled and previous is not None)):
+        # Keep the previous evidence when a throttled source gives a partial answer.
         return (
             ObservedSource(
                 source=config.id,
@@ -185,6 +189,7 @@ def collect_source(
                 registry=session.registry,
             ),
             warnings,
+            throttled,
         )
 
     if capabilities and not any(entities.values()):
@@ -223,6 +228,7 @@ def collect_source(
                     registry=session.registry,
                 ),
                 warnings,
+                False,
             )
 
     return (
@@ -245,6 +251,7 @@ def collect_source(
             registry=session.registry,
         ),
         warnings,
+        throttled,
     )
 
 
@@ -262,8 +269,8 @@ def collect(
     run to fail over it. A *scheduler* does — cron's mail-on-failure, a
     systemd `OnFailure=`, and a Kubernetes `restartPolicy: OnFailure` all read
     the exit status and nothing else — so the recipes in DEPLOYMENT.md §8 pass
-    it. A partial failure counts: one source of eight going quiet is exactly
-    the case that is otherwise invisible.
+    it. A partial failure counts. A rate-limited source keeps its evidence
+    marked stale and is reported as deferred for the next scheduled run.
     """
     wanted = set(sources) if sources else None
     # A catalog may have been initialized from checked-in snapshots before its
@@ -274,6 +281,7 @@ def collect(
         sync_snapshots(session.root)
     rows = []
     failed: list[str] = []
+    deferred: list[str] = []
     warnings: list[str] = []
     written: list[str] = []
     data: list[dict[str, Any]] = []
@@ -284,13 +292,15 @@ def collect(
         if not config.enabled:
             rows.append((config.id, "skipped", "disabled in plugins.yaml", ""))
             continue
-        observed, source_warnings = collect_source(session, config)
+        observed, source_warnings, throttled = collect_source(session, config)
         warnings.extend(source_warnings)
         counts = ", ".join(
             f"{len(v)} {k}" for k, v in sorted(observed.entities.items()) if v
         )
         state = "ok" if observed.ok else "STALE"
-        if not observed.ok:
+        if throttled:
+            deferred.append(config.id)
+        elif not observed.ok:
             failed.append(config.id)
         rows.append((config.id, state, observed.error or "", counts))
         data.append(
@@ -346,6 +356,8 @@ def collect(
                 ),
             )
         )
+    if deferred:
+        sections.append(Section("Rate-limited sources", (Bullets(tuple(deferred)),)))
     if warnings:
         sections.append(Section("Plugin warnings", (Bullets(tuple(warnings)),)))
     if written:
@@ -393,6 +405,7 @@ def collect(
             "written": sorted(written),
             "warnings": warnings,
             "failed": failed,
+            "deferred": deferred,
         },
         exit_code=1 if (exit_code and failed) else 0,
     )

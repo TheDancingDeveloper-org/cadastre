@@ -282,8 +282,20 @@ def load_connection(path: Path) -> dict[str, Any]:
         conn["ca"] = _b64(str(cluster["certificate-authority-data"]), "CA").decode()
     elif cluster.get("certificate-authority"):
         conn["ca_file"] = str(cluster["certificate-authority"])
-    if user.get("token"):
+    if user.get("tokenFile"):
+        token_path = path.parent / str(user["tokenFile"])
+        try:
+            conn["token"] = token_path.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeError) as exc:
+            raise HttpError(
+                "invalid_config", f"kubeconfig {path}: unreadable tokenFile"
+            ) from exc
+    elif user.get("token"):
         conn["token"] = str(user["token"])
+    if conn["token"] is not None and not re.fullmatch(
+        r"[A-Za-z0-9._~+/\-]+=*", conn["token"]
+    ):
+        raise HttpError("invalid_config", f"kubeconfig {path}: invalid bearer token")
     if user.get("client-certificate-data") and user.get("client-key-data"):
         conn["cert"] = _b64(str(user["client-certificate-data"]), "cert")
         conn["key"] = _b64(str(user["client-key-data"]), "key")

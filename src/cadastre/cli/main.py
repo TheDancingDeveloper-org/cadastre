@@ -224,7 +224,7 @@ def build_parser(*, include_manifest: bool = False) -> argparse.ArgumentParser:
     collect.add_argument(
         "--exit-code",
         action="store_true",
-        help="Exit 1 when any source fails. For a scheduler that watches this.",
+        help="Exit 1 on source failure. Rate-limited sources are deferred.",
     )
 
     fmt = sub_parser("fmt", "Rewrite declared/ in canonical form.")

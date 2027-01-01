@@ -122,6 +122,25 @@ def test_errors_never_carry_kubeconfig_contents(tmp_path: Path) -> None:
         infra_k3s.load_connection(path)
 
 
+def test_kubeconfig_reads_projected_token_at_collection_time(tmp_path: Path) -> None:
+    path = _kubeconfig(tmp_path, "https://example.invalid")
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    doc["users"][0]["user"]["tokenFile"] = "projected-token"
+    path.write_text(yaml.safe_dump(doc), encoding="utf-8")
+    token = tmp_path / "projected-token"
+    token.write_text("first-token\n", encoding="utf-8")
+    assert infra_k3s.load_connection(path)["token"] == "first-token"
+    token.write_text("rotated-token", encoding="utf-8")
+    assert infra_k3s.load_connection(path)["token"] == "rotated-token"
+    token.write_text("invalid\nsecret-marker", encoding="utf-8")
+    with pytest.raises(HttpError, match="invalid bearer token") as err:
+        infra_k3s.load_connection(path)
+    assert "secret-marker" not in str(err.value)
+    token.unlink()
+    with pytest.raises(HttpError, match="unreadable tokenFile"):
+        infra_k3s.load_connection(path)
+
+
 def test_client_cert_data_must_be_base64(tmp_path: Path) -> None:
     doc = {
         "current-context": "ro",
