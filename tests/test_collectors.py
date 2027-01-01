@@ -16,6 +16,7 @@ import re
 import sys
 import zlib
 from datetime import UTC, datetime
+from email.message import Message
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -1496,6 +1497,68 @@ def test_tailscale_records_liveness_so_an_offline_node_reads_as_such() -> None:
     _parses(result, extensions={"host": {"x-tailscale"}})
 
 
+def test_tailscale_preserves_dns_ip_and_ssh_evidence() -> None:
+    result = vpn_tailscale.transform(
+        {
+            "devices": [
+                {
+                    "hostname": "desk",
+                    "name": "desk-1.example.ts.net.",
+                    "addresses": ["100.64.0.9", "fd7a:115c:a1e0::9"],
+                    "connectedToControl": True,
+                    "sshEnabled": False,
+                }
+            ]
+        },
+        {"id_map": {"desk-1": "workstation"}},
+    )
+    host = result["entities"]["host"][0]
+    assert host["id"] == "workstation"
+    assert host["aliases"] == [
+        "100.64.0.9",
+        "desk",
+        "desk-1",
+        "desk-1.example.ts.net",
+        "fd7a:115c:a1e0::9",
+    ]
+    assert host["x-tailscale"]["online"] is True
+    assert host["x-tailscale"]["ssh"] is False
+
+
+def test_tailscale_oauth_exchanges_credentials_for_a_short_lived_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import urllib.parse
+    import urllib.request
+
+    monkeypatch.setenv("TS_TEST_CLIENT_ID", "fixture-client")
+    monkeypatch.setenv("TS_TEST_CLIENT_SECRET", "fixture-secret")
+
+    def open_token(request: urllib.request.Request, *, timeout: int) -> io.BytesIO:
+        assert request.full_url == "https://api.tailscale.com/api/v2/oauth/token"
+        assert request.get_method() == "POST"
+        assert isinstance(request.data, bytes)
+        assert urllib.parse.parse_qs(request.data.decode()) == {
+            "grant_type": ["client_credentials"],
+            "client_id": ["fixture-client"],
+            "client_secret": ["fixture-secret"],
+        }
+        return io.BytesIO(b'{"access_token":"issued-token"}')
+
+    monkeypatch.setattr(vpn_tailscale, "open_no_redirects", open_token)
+    endpoint = vpn_tailscale._oauth_endpoint(
+        Endpoint(vpn_tailscale.DEFAULT_ENDPOINT),
+        {
+            "oauth_client_id_env": "TS_TEST_CLIENT_ID",
+            "oauth_client_secret_env": "TS_TEST_CLIENT_SECRET",
+        },
+    )
+    assert endpoint.token == "issued-token"
+    assert endpoint.verify_tls
+    assert not endpoint.allow_redirects
+
+
 def test_proxmox_reports_guests_and_their_hypervisor() -> None:
     result = hypervisor_proxmox.transform(PROXMOX, {"hypervisor": "hv-01"})
     hosts = {h["id"]: h for h in result["entities"]["host"]}
@@ -1843,6 +1906,43 @@ def test_http_statuses_map_onto_the_error_taxonomy(status: int, kind: str) -> No
     from cadastre.plugins.collectors.http import _from_status
 
     assert _from_status(status, "https://x").kind == kind
+
+
+def test_rate_limit_headers_distinguish_throttling_from_auth_failure() -> None:
+    from cadastre.plugins.collectors.http import _from_status
+
+    headers = Message()
+    headers["X-RateLimit-Remaining"] = "0"
+    headers["X-RateLimit-Reset"] = "1800000000"
+    limited = _from_status(403, "https://example.invalid", headers)
+    assert limited.kind == "rate_limited"
+    assert limited.retryable
+    assert "1800000000" in limited.message
+    assert _from_status(401, "https://example.invalid", headers).kind == "unauthorized"
+
+
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_authenticated_oauth_requests_do_not_follow_redirects(method: str) -> None:
+    import urllib.error
+    import urllib.request
+    from http.client import HTTPMessage
+
+    from cadastre.plugins.collectors.http import _NoRedirect
+
+    handler = _NoRedirect()
+    parent = mock.Mock()
+    handler.add_parent(parent)
+    request = urllib.request.Request(
+        "https://example.invalid/api",
+        headers={"Authorization": "Bearer fixture"},
+        method=method,
+    )
+    headers = HTTPMessage()
+    headers["Location"] = "http://other.example.invalid/target"
+    with pytest.raises(urllib.error.HTTPError) as caught:
+        handler.http_error_302(request, io.BytesIO(), 302, "Found", headers)
+    assert caught.value.code == 302
+    parent.open.assert_not_called()
 
 
 @pytest.mark.parametrize(

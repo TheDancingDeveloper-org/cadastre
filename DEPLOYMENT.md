@@ -466,9 +466,10 @@ scheduled; the flag is off by default at the CLI, where an interactive
 Without it the command exits `0` when a source fails: the plugin that cannot
 reach its upstream renders as a `STALE` row and a stale source in every answer
 that depends on it — designed behaviour (`DESIGN.md` §2.5), and invisible to a
-scheduler that only reads exit status. With it, any failed source exits `1`,
-including a partial failure of one source out of eight, which is the case you
-would otherwise never hear about.
+scheduler that only reads exit status. With it, a failed source exits `1`,
+including a partial failure. A source that only hit an upstream rate limit
+keeps its previous evidence marked stale and appears under `Rate-limited
+sources`. The next scheduled collection can retry it.
 
 Keeping the evidence and reporting the failure are not in tension: the STALE
 source still keeps its previous evidence, and the run still writes everything

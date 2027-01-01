@@ -944,13 +944,17 @@ def _workflow_listings(
     sequential loop did, rather than publishing a partial pipeline list.
     """
     workers = min(_workflow_concurrency(config), max(len(repos), 1))
+    listings: list[Any] = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        return list(
-            pool.map(
-                lambda name: get_json(endpoint, f"/repos/{name}/actions/workflows"),
-                repos,
+        for offset in range(0, len(repos), workers):
+            # Stop submitting requests as soon as a batch reports an error.
+            listings.extend(
+                pool.map(
+                    lambda name: get_json(endpoint, f"/repos/{name}/actions/workflows"),
+                    repos[offset : offset + workers],
+                )
             )
-        )
+    return listings
 
 
 def _pipelines(request: Request) -> Reply:

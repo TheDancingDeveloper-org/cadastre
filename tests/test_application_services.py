@@ -70,7 +70,10 @@ def test_write_service_dispatches_every_registered_write_operation(
     through it. `principal` and `reason` are keyword-only, never read out of
     `arguments` (§2.3 — a forgeable `arguments["principal"]` would let any
     `mcp`-scoped caller stamp someone else's provenance)."""
-    service = WriteService(ApplicationContext.open(catalog_copy))
+    context = ApplicationContext.open(
+        catalog_copy, now=datetime(2026, 8, 7, tzinfo=UTC)
+    )
+    service = WriteService(context)
     document = service.dispatch(
         "annotate",
         {"kind": "host", "id": "app-01", "record": {"notes": "reviewed via dispatch"}},
