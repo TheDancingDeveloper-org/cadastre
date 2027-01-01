@@ -34,8 +34,11 @@ def _liveness(item: dict[str, Any]) -> dict[str, Any]:
     control plane reports as long-gone must not read as a current host.
     """
     evidence: dict[str, Any] = {}
-    if isinstance(item.get("online"), bool):
-        evidence["online"] = item["online"]
+    online = item.get("connectedToControl", item.get("online"))
+    if isinstance(online, bool):
+        evidence["online"] = online
+    if isinstance(item.get("sshEnabled"), bool):
+        evidence["ssh"] = item["sshEnabled"]
     last_seen = item.get("lastSeen") or item.get("last_seen")
     if isinstance(last_seen, str) and last_seen:
         evidence["last_seen"] = last_seen
@@ -55,16 +58,20 @@ def _liveness(item: dict[str, Any]) -> dict[str, Any]:
 def transform(payload: Any, options: dict[str, Any]) -> dict[str, Any]:
     """Device list -> a network entity and the hosts reachable from it."""
     network_id = str(options.get("network") or "vpn-0")
+    id_map = options.get("id_map") or {}
     devices = payload.get("devices") if isinstance(payload, dict) else payload
     hosts = []
     for item in devices or []:
         if not isinstance(item, dict):
             continue
-        name = str(item.get("hostname") or item.get("name") or "")
-        if not name:
+        hostname = str(item.get("hostname") or "").rstrip(".")
+        dns_name = str(item.get("name") or "").rstrip(".")
+        short_name = (dns_name or hostname).split(".")[0]
+        if not short_name:
             continue
+        host_id = str(id_map.get(short_name, short_name))
         entity: dict[str, Any] = {
-            "id": name.split(".")[0],
+            "id": host_id,
             "role": str(options.get("role") or "server"),
             "reachable_from": [network_id],
         }
@@ -76,6 +83,10 @@ def transform(payload: Any, options: dict[str, Any]) -> dict[str, Any]:
         if tags:
             entity["tags"] = sorted(tags)
         liveness = _liveness(item)
+        names = {hostname, dns_name, short_name}
+        aliases = sorted((names | set(liveness.get("addresses", []))) - {"", host_id})
+        if aliases:
+            entity["aliases"] = aliases
         if liveness:
             entity["x-tailscale"] = liveness
         hosts.append(entity)
@@ -91,7 +102,7 @@ def transform(payload: Any, options: dict[str, Any]) -> dict[str, Any]:
 def _collect(request: Request) -> Reply:
     endpoint = Endpoint.from_config({"endpoint": DEFAULT_ENDPOINT, **request.config})
     scope = request.config.get("tailnet") or "-"
-    payload = get_json(endpoint, f"/api/v2/tailnet/{scope}/devices")
+    payload = get_json(endpoint, f"/api/v2/tailnet/{scope}/devices", {"fields": "all"})
     return ok(
         transform(payload, request.config), format_timestamp(datetime.now(tz=UTC))
     )

@@ -138,6 +138,8 @@ def _normalize(text: str) -> str:
 def _candidate_strings(entity: model.Entity) -> list[tuple[str, str]]:
     """(field, value) pairs an observed entity may be recognised by."""
     pairs = [("id", entity.id)]
+    if isinstance(entity, model.Host):
+        pairs.extend(("alias", alias) for alias in entity.aliases)
     ref = getattr(entity, "ref", None)
     if isinstance(ref, str) and ref:
         pairs.append(("ref", ref))

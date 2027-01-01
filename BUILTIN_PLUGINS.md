@@ -474,9 +474,11 @@ TXT content remains inert data.
 tailnet device list, producing private network `network` (default `vpn-0`) and
 host IDs, roles (default `server`), reachability, and device tags. Config:
 `endpoint` (default `https://api.tailscale.com`), `token_env` (minimum device
-read), `tailnet` (default `-`), `network`, and `role`. It does not call local
-daemon or write APIs, and it intentionally does not emit device key, IP, ACL,
-or route state.
+read), `tailnet` (default `-`), `network`, `role`, and `id_map` (MagicDNS short
+name to declared host ID). Host aliases include the device hostname, MagicDNS
+name and tailnet addresses. The evidence block carries control-plane
+connectivity, last seen, OS and Tailscale SSH when returned. The plugin excludes
+device keys, ACLs, and route state.
 
 ```yaml
 - id: vpn
@@ -591,6 +593,10 @@ mutation request and reads no Secrets, pods or workloads.
     kubeconfig_env: K8S_AGENT_READONLY_KUBECONFIG
     network: lan
 ```
+
+For a collector running on Kubernetes, the kubeconfig can reference a
+projected service account token through `users[].user.tokenFile`. The referenced
+file is read at collection time, so the next collection sees a rotated token.
 
 **What it reflects.** The node's `InternalIP`/`ExternalIP` addresses and
 hostnames become host `aliases`, so `lookup` finds a node by its LAN or tailnet

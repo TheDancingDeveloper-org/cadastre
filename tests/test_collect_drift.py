@@ -20,7 +20,9 @@ from cadastre.core import model
 from cadastre.core.drift import _covers, _secret_key, _secret_store_diff, compare
 from cadastre.core.errors import CatalogError, Located
 from cadastre.core.observed import load_observed, parse_source
-from cadastre.plugins import EntityDeclaration
+from cadastre.plugins import EntityDeclaration, runner
+from cadastre.plugins.config import SourceConfig
+from cadastre.plugins.protocol import PluginError
 from tests.conftest import DECLARED_AS_OF, FIXTURES, NOW
 
 PLUGINS = """\
@@ -129,6 +131,30 @@ def test_a_clean_run_exits_zero_with_exit_code_asked_for(catalog_copy: Path) -> 
     document = collect(_session(catalog_copy), exit_code=True)
     assert document.exit_code == 0
     assert document.data["failed"] == []
+
+
+def test_rate_limit_keeps_previous_inventory_without_failing_scheduler(
+    catalog_copy: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _configure(catalog_copy)
+    collect(_session(catalog_copy))
+    original_call = runner.call
+
+    def throttled(
+        config: SourceConfig, method: str, *, environ: dict[str, str] | None = None
+    ) -> runner.Outcome:
+        if method == "inventory.list":
+            error = PluginError("rate_limited", "quota exhausted", retryable=True)
+            return runner.Outcome(config.id, method, None, error)
+        return original_call(config, method, environ=environ)
+
+    monkeypatch.setattr(runner, "call", throttled)
+    document = collect(_session(catalog_copy), exit_code=True)
+    assert document.exit_code == 0
+    assert document.data["failed"] == []
+    assert document.data["deferred"] == ["fixture"]
+    assert document.data["sources"][0]["counts"]["host"] == 2
+    assert document.data["sources"][0]["ok"] is False
 
 
 def test_a_partial_failure_is_a_failed_collection(catalog_copy: Path) -> None:
