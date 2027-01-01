@@ -44,6 +44,7 @@ class Endpoint:
     scheme: str = "Bearer"
     timeout: int = DEFAULT_TIMEOUT
     verify_tls: bool = True
+    allow_redirects: bool = True
 
     @classmethod
     def from_config(
@@ -123,7 +124,10 @@ def get_json(
 
     context = None if endpoint.verify_tls else ssl._create_unverified_context()
     try:
-        with urllib.request.urlopen(
+        open_request = (
+            urllib.request.urlopen if endpoint.allow_redirects else open_no_redirects
+        )
+        with open_request(
             request, timeout=endpoint.timeout, context=context
         ) as response:
             body = response.read().decode("utf-8")
@@ -139,6 +143,33 @@ def get_json(
         return json.loads(body)
     except json.JSONDecodeError as exc:
         raise HttpError("internal", f"{url}: response was not JSON: {exc}") from exc
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Message,
+        newurl: str,
+    ) -> None:
+        raise urllib.error.HTTPError(
+            req.full_url, code, "redirect refused", headers, fp
+        )
+
+
+def open_no_redirects(
+    request: urllib.request.Request,
+    *,
+    timeout: int,
+    context: ssl.SSLContext | None = None,
+) -> Any:
+    opener = urllib.request.build_opener(
+        _NoRedirect(), urllib.request.HTTPSHandler(context=context)
+    )
+    return opener.open(request, timeout=timeout)
 
 
 def _from_status(status: int, url: str, headers: Message | None = None) -> HttpError:

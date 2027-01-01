@@ -1546,7 +1546,7 @@ def test_tailscale_oauth_exchanges_credentials_for_a_short_lived_token(
         }
         return io.BytesIO(b'{"access_token":"issued-token"}')
 
-    monkeypatch.setattr(urllib.request, "urlopen", open_token)
+    monkeypatch.setattr(vpn_tailscale, "open_no_redirects", open_token)
     endpoint = vpn_tailscale._oauth_endpoint(
         Endpoint(vpn_tailscale.DEFAULT_ENDPOINT),
         {
@@ -1556,6 +1556,7 @@ def test_tailscale_oauth_exchanges_credentials_for_a_short_lived_token(
     )
     assert endpoint.token == "issued-token"
     assert endpoint.verify_tls
+    assert not endpoint.allow_redirects
 
 
 def test_proxmox_reports_guests_and_their_hypervisor() -> None:
@@ -1918,6 +1919,30 @@ def test_rate_limit_headers_distinguish_throttling_from_auth_failure() -> None:
     assert limited.retryable
     assert "1800000000" in limited.message
     assert _from_status(401, "https://example.invalid", headers).kind == "unauthorized"
+
+
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_authenticated_oauth_requests_do_not_follow_redirects(method: str) -> None:
+    import urllib.error
+    import urllib.request
+    from http.client import HTTPMessage
+
+    from cadastre.plugins.collectors.http import _NoRedirect
+
+    handler = _NoRedirect()
+    parent = mock.Mock()
+    handler.add_parent(parent)
+    request = urllib.request.Request(
+        "https://example.invalid/api",
+        headers={"Authorization": "Bearer fixture"},
+        method=method,
+    )
+    headers = HTTPMessage()
+    headers["Location"] = "http://other.example.invalid/target"
+    with pytest.raises(urllib.error.HTTPError) as caught:
+        handler.http_error_302(request, io.BytesIO(), 302, "Found", headers)
+    assert caught.value.code == 302
+    parent.open.assert_not_called()
 
 
 @pytest.mark.parametrize(

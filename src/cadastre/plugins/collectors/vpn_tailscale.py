@@ -23,7 +23,12 @@ from typing import Any
 
 from cadastre.core.provenance import format_timestamp
 from cadastre.plugins.collectors import serve_collector
-from cadastre.plugins.collectors.http import Endpoint, HttpError, get_json
+from cadastre.plugins.collectors.http import (
+    Endpoint,
+    HttpError,
+    get_json,
+    open_no_redirects,
+)
 from cadastre.plugins.collectors.http import _from_status as from_status
 from cadastre.plugins.protocol import Reply, Request, ok
 
@@ -125,9 +130,7 @@ def _oauth_endpoint(endpoint: Endpoint, config: dict[str, Any]) -> Endpoint:
     ).encode("ascii")
     token_request = urllib.request.Request(OAUTH_TOKEN_URL, data=data, method="POST")
     try:
-        with urllib.request.urlopen(
-            token_request, timeout=endpoint.timeout
-        ) as response:
+        with open_no_redirects(token_request, timeout=endpoint.timeout) as response:
             payload = json.load(response)
     except urllib.error.HTTPError as exc:
         raise from_status(exc.code, OAUTH_TOKEN_URL, exc.headers) from exc
@@ -148,7 +151,12 @@ def _oauth_endpoint(endpoint: Endpoint, config: dict[str, Any]) -> Endpoint:
             "internal", "Tailscale OAuth response lacked a usable access token"
         )
     return replace(
-        endpoint, token=token, header="Authorization", scheme="Bearer", verify_tls=True
+        endpoint,
+        token=token,
+        header="Authorization",
+        scheme="Bearer",
+        verify_tls=True,
+        allow_redirects=False,
     )
 
 
