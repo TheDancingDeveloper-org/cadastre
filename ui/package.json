@@ -1,7 +1,7 @@
 {
   "name": "cadastre-gui",
   "private": true,
-  "version": "0.2.7",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "build": "vite build",
@@ -21,7 +21,7 @@
     "jsdom": "31.0.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@types/node": "26.6.11"
-    ,"@playwright/test": "1.65.1"
+    "@types/node": "26.6.11",
+    "@playwright/test": "1.65.1"
   }
 }

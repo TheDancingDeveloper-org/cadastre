@@ -11,21 +11,25 @@ image as the schema-compatibility predicate.
 
 ## Unreleased
 
-### Changed
-
-- MCP Streamable HTTP: an unknown, expired or terminated `Mcp-Session-Id` now
-  returns HTTP 404 (per the MCP spec) instead of 400, so clients re-initialize
-  rather than failing every call after a server restart. A missing header stays
-  400. The bundled client re-initializes once on a 404.
-- Komodo was retired 2026-11-27. Cadastre has no Komodo collector; docs and examples
-  that mention it are labelled historical, and the usage examples no longer use
-  Komodo credential names. `collect --exit-code` is tested to exit 0 without one.
+## [0.3.0] - 2027-01-01
 
 ### Added
 
-- `infra-k3s` collector: k3s nodes as hosts, with roles, LAN and tailnet
-  addresses as aliases, Ready/disk/memory/PID pressure and capacity, read
-  through a read-only kubeconfig whose path comes from config (WI-4564, #72).
+- Added product and system views built from catalog relationships. [PR #85](https://github.com/TheDancingDeveloper-org/cadastre/pull/85) · [`76e3922b`](https://github.com/TheDancingDeveloper-org/cadastre/commit/76e3922b07743cae9998ebcf31474636448fb9ff)
+- Added read-only k3s node inventory with roles, aliases, capacity, pressure conditions, and support for projected service account tokens. [PR #78](https://github.com/TheDancingDeveloper-org/cadastre/pull/78) · [`953644d3`](https://github.com/TheDancingDeveloper-org/cadastre/commit/953644d3139d5e34fa5e85b40d0114ae9d0cb6ad) · [PR #86](https://github.com/TheDancingDeveloper-org/cadastre/pull/86) · [`459dc8bb`](https://github.com/TheDancingDeveloper-org/cadastre/commit/459dc8bb1786a0f10bd573b0f47853ff434dbae0)
+- Added Tailscale device aliases, connectivity and SSH evidence, and scoped OAuth support. [PR #86](https://github.com/TheDancingDeveloper-org/cadastre/pull/86) · [`459dc8bb`](https://github.com/TheDancingDeveloper-org/cadastre/commit/459dc8bb1786a0f10bd573b0f47853ff434dbae0)
+- Added host access guidance, alias-based lookup, and a Kubernetes NetworkPolicy reachability check. [PR #73](https://github.com/TheDancingDeveloper-org/cadastre/pull/73) · [`aa41ff9c`](https://github.com/TheDancingDeveloper-org/cadastre/commit/aa41ff9c90b7cac96293ed713f0a8f366e725d8a) · [`3d9026dc`](https://github.com/TheDancingDeveloper-org/cadastre/commit/3d9026dc11ef67af686361020f86d74ffa931ca9) · [PR #74](https://github.com/TheDancingDeveloper-org/cadastre/pull/74) · [`a0ec0edd`](https://github.com/TheDancingDeveloper-org/cadastre/commit/a0ec0edd7653384de3650a32f7fb52150383adf0) · [`4ce824cf`](https://github.com/TheDancingDeveloper-org/cadastre/commit/4ce824cfcd6a815ecb0f3c823dfb0b8718f83121) · [PR #76](https://github.com/TheDancingDeveloper-org/cadastre/pull/76) · [`04d7ed61`](https://github.com/TheDancingDeveloper-org/cadastre/commit/04d7ed617f78f5228a889b68db7b193c06e10f93) · [PR #77](https://github.com/TheDancingDeveloper-org/cadastre/pull/77) · [`b39abab5`](https://github.com/TheDancingDeveloper-org/cadastre/commit/b39abab5405c2f5550e75bf71e49302717c8fc9b)
+- Added metrics and an alert for sources that stay stale beyond their configured freshness window. [PR #75](https://github.com/TheDancingDeveloper-org/cadastre/pull/75) · [`c3b16e90`](https://github.com/TheDancingDeveloper-org/cadastre/commit/c3b16e900464cb5c2726a0fe8ccb5bd6a77505c2) · [`47bf19f0`](https://github.com/TheDancingDeveloper-org/cadastre/commit/47bf19f02e0f10a8c716757c3b731f3e9ffe5b29)
+
+### Fixed
+
+- Restored MCP client recovery after upstream session expiration or restart by returning HTTP 404 for expired or unknown session IDs. [PR #84](https://github.com/TheDancingDeveloper-org/cadastre/pull/84) · [`42841555`](https://github.com/TheDancingDeveloper-org/cadastre/commit/42841555e408be93387b00ee2e966809cf2c221e)
+- Classified upstream quota errors as rate limits and retained previous collector evidence when throttled. [PR #86](https://github.com/TheDancingDeveloper-org/cadastre/pull/86) · [`459dc8bb`](https://github.com/TheDancingDeveloper-org/cadastre/commit/459dc8bb1786a0f10bd573b0f47853ff434dbae0)
+
+### Changed
+
+- Retired Komodo collection. [PR #82](https://github.com/TheDancingDeveloper-org/cadastre/pull/82) · [`ee7f2178`](https://github.com/TheDancingDeveloper-org/cadastre/commit/ee7f2178a92dbdefcb5ab4c00d61edf0ec55d017) · [`570c28ef`](https://github.com/TheDancingDeveloper-org/cadastre/commit/570c28ef1111fa2d8e18f958cf3f9e73805f9785)
+- Updated the server and GUI build dependencies, including Python 3.15 with matching CI coverage. [PR #43](https://github.com/TheDancingDeveloper-org/cadastre/pull/43) · [`deb32307`](https://github.com/TheDancingDeveloper-org/cadastre/commit/deb32307f9b360802df7d3e7e0d49d66685a0007) · [PR #44](https://github.com/TheDancingDeveloper-org/cadastre/pull/44) · [`1c5cf984`](https://github.com/TheDancingDeveloper-org/cadastre/commit/1c5cf984fd6e653f81760a6e592c944d43878941) · [PR #45](https://github.com/TheDancingDeveloper-org/cadastre/pull/45) · [`e3393e94`](https://github.com/TheDancingDeveloper-org/cadastre/commit/e3393e948a2d33de1b51401070cceb0b3b50714d) · [PR #63](https://github.com/TheDancingDeveloper-org/cadastre/pull/63) · [`b4be1b24`](https://github.com/TheDancingDeveloper-org/cadastre/commit/b4be1b24314b62a04a457883f051b8527daffcf0) · [PR #65](https://github.com/TheDancingDeveloper-org/cadastre/pull/65) · [`c29df0c3`](https://github.com/TheDancingDeveloper-org/cadastre/commit/c29df0c3e09591283178c58d24e458b545d93881) · [PR #87](https://github.com/TheDancingDeveloper-org/cadastre/pull/87) · [`e4cfb363`](https://github.com/TheDancingDeveloper-org/cadastre/commit/e4cfb363bf41250520c05f8d8ca7e33e10d858ba) · [PR #88](https://github.com/TheDancingDeveloper-org/cadastre/pull/88) · [`6f4ef486`](https://github.com/TheDancingDeveloper-org/cadastre/commit/6f4ef48685b744a3b0f1395e340b0a6a83234ecb)
 
 ## v0.2.7
 
